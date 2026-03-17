@@ -12,7 +12,7 @@ import task2 as t2
 import task1 as t1
 
 DEBUG = False
-PLOT_GRAPHS = True
+PLOT_GRAPHS = False
 
 def f(x, y, z):
     return x + 2*y + z + np.e**(2*z) - 1
@@ -77,7 +77,86 @@ def taylor_coefficients(f, point=(0, 0)):
     + x * y * t2.numerical_hessian(z_func)(*point)[1][0][0]
     + y **2 * t2.numerical_hessian(z_func)(*point)[1][1][0]/2 )
     return(polynomial)
- 
+
+
+def num_dev(f, pos, h = 10**(-3)):
+    return(lambda *x :(
+           (f(*x[:pos], x[pos] + h, *x[pos+1:]) - f(*x))/h
+    ))
+
+if DEBUG:
+    print(
+        num_dev(lambda y:( y**3 ), 0)( 2)
+    )
+
+def taylorcursion(
+        f, # R^n to R function to expand
+        dim=0, maxdim=1, deg=0, maxdeg=0, # please only enter maxvals
+        point = 0, # taylor expansion around which point
+        derivative = num_dev, # which partail derivative function
+        h = 10**(-3) # precition
+                 ):
+    '''
+    numerical recursive taylor expansion of arbitrairy dimension and
+    degree 
+    '''
+    # if we are at maxdeg, return f
+    if deg==maxdeg:
+         return(lambda *x: f(*point))
+    # if we are at maxdim, then return f and one more degree
+    if dim==maxdim:
+        return(lambda *x: (
+            f(*point) +
+            (x[dim]-point[dim])/(deg+1) *
+            taylorcursion(
+            num_dev(f, dim),
+            dim , maxdim , deg+1, maxdeg,
+            point, derivative, h)(*x)
+        ))
+
+    # else, return a split in deg and dim
+    return(lambda *x:(
+        taylorcursion(
+            num_dev(f, dim),
+            dim, maxdim, deg+1, maxdeg,
+            point, derivative, h)(*x)
+        *(x[dim]-point[dim])/(deg+1)
+        + 
+        taylorcursion(
+            f,
+            dim+1, maxdim, 0, maxdeg - deg,
+            point, derivative, h)(*x)
+    ))
+
+def onedtaylorcursion(f, deg, maxdeg, point ):
+    if deg == maxdeg:
+        return(lambda *x : f(*point))
+    return( lambda *x: (
+        f(*point) +
+        (x[0] - point[0]) /(deg+1) * 
+        onedtaylorcursion(
+            num_dev(f, 0), deg +1, maxdeg, point
+        )(*x)
+    ))
+
+if DEBUG:
+    print(
+    onedtaylorcursion(
+        lambda x : np.exp(x), 0, 3, [0]
+        )(0.23)
+    )
+
+if DEBUG:
+    fwufp = lambda x, y, z: x**2 + y**3 + z **5
+    print(taylorcursion(
+        fwufp,
+        0, 2, 0, 2,
+        (1, 1, 1)
+        )(1, 1.1, 1)
+    )
+
+
+
 def taylor_error(Z, Taylor_Z):
     error = np.abs(Z - Taylor_Z)
     return error
